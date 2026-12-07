@@ -13,6 +13,8 @@ import { AirportSource } from './sources/AirportSource';
 import { TaflSource } from './sources/TaflSource';
 import { AmateurRepeaterSource } from './sources/AmateurRepeaterSource';
 import { findNearbyAmateurRepeaters, type AmateurRepeater } from '../../services/amateurRepeaterChannels';
+import { OcarcRepeaterSource } from './sources/OcarcRepeaterSource';
+import { findNearbyOcarcRepeaters, type OcarcRepeater } from '../../services/ocarcRepeaterChannels';
 import { RptrsSource } from './sources/RptrsSource';
 import { MmdvmSource } from './sources/MmdvmSource';
 import { FixedChannelsSource } from './sources/FixedChannelsSource';
@@ -37,6 +39,7 @@ export const SmartImportTab: React.FC = () => {
   const [searchAirports, setSearchAirports] = useState(true);
   const [searchTafl, setSearchTafl] = useState(true);
   const [searchAmateurRepeaters, setSearchAmateurRepeaters] = useState(true);
+  const [searchOcarc, setSearchOcarc] = useState(true);
   const [searchDmrRepeaters, setSearchDmrRepeaters] = useState(true);
   const [isSearchingAll, setIsSearchingAll] = useState(false);
 
@@ -55,6 +58,9 @@ export const SmartImportTab: React.FC = () => {
   // Amateur (analog FM) repeater search results
   const [amateurRepeaters, setAmateurRepeaters] = useState<AmateurRepeater[]>([]);
 
+  // OCARC (BC Interior) repeater search results
+  const [ocarcRepeaters, setOcarcRepeaters] = useState<OcarcRepeater[]>([]);
+
   // Rptrs search results
   const [rptrs, setRptrs] = useState<(RptrData & { distance?: number })[]>([]);
   const [rptrsLoadProgress, setRptrsLoadProgress] = useState<{ percent: number; loaded: number; total: number } | null>(null);
@@ -70,14 +76,14 @@ export const SmartImportTab: React.FC = () => {
 
   // Whether any search type is ticked; the button and the handler both ask.
   const hasSearchType =
-    searchAirports || searchTafl || searchAmateurRepeaters || (supportsDigital && searchDmrRepeaters);
+    searchAirports || searchTafl || searchAmateurRepeaters || searchOcarc || (supportsDigital && searchDmrRepeaters);
 
   // Unified search handler that searches all selected types
   const handleSearchAll = async () => {
     if (!hasSearchType) {
       setError(supportsDigital
-        ? 'Please select at least one search type (Airports, Licensed sites, Amateur repeaters, or DMR Repeaters)'
-        : 'Please select at least one search type (Airports, Licensed sites, or Amateur repeaters)');
+        ? 'Please select at least one search type (Airports, Licensed sites, Amateur repeaters, OCARC, or DMR Repeaters)'
+        : 'Please select at least one search type (Airports, Licensed sites, Amateur repeaters, or OCARC)');
       return;
     }
 
@@ -100,6 +106,9 @@ export const SmartImportTab: React.FC = () => {
     }
     if (searchAmateurRepeaters) {
       setAmateurRepeaters([]);
+    }
+    if (searchOcarc) {
+      setOcarcRepeaters([]);
     }
 
     try {
@@ -149,6 +158,16 @@ export const SmartImportTab: React.FC = () => {
             const nearby = await findNearbyAmateurRepeaters(lat, lon, radius);
             setAmateurRepeaters(nearby);
             return ['amateur repeaters', nearby.length];
+          })()
+        );
+      }
+
+      if (searchOcarc) {
+        searchPromises.push(
+          (async (): Promise<[string, number]> => {
+            const nearby = await findNearbyOcarcRepeaters(lat, lon, radius);
+            setOcarcRepeaters(nearby);
+            return ['OCARC repeaters', nearby.length];
           })()
         );
       }
@@ -358,6 +377,15 @@ export const SmartImportTab: React.FC = () => {
               />
               <span className="text-cool-gray">Amateur repeaters (analog FM, HearHam)</span>
             </label>
+            <label className="flex items-center">
+              <input
+                type="checkbox"
+                checked={searchOcarc}
+                onChange={(e) => setSearchOcarc(e.target.checked)}
+                className="mr-2"
+              />
+              <span className="text-cool-gray">OCARC repeaters (BC Interior)</span>
+            </label>
             {supportsDigital && (
             <label className="flex items-center">
               <input
@@ -460,6 +488,13 @@ export const SmartImportTab: React.FC = () => {
       {/* Amateur repeaters (analog FM, any radio) */}
       <AmateurRepeaterSource
         repeaters={amateurRepeaters}
+        onError={handleSetError}
+        onGenerationResult={setGenerationResult}
+      />
+
+      {/* OCARC repeaters (BC Interior) */}
+      <OcarcRepeaterSource
+        repeaters={ocarcRepeaters}
         onError={handleSetError}
         onGenerationResult={setGenerationResult}
       />
