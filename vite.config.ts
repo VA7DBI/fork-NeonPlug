@@ -116,6 +116,15 @@ export default defineConfig(({ mode }) => {
       strictPort: false,
       // Allow any host (useful for ngrok, etc.)
       allowedHosts: true,
+      // ocarc.ca sends no CORS headers, so OCARC repeater search goes through a
+      // same-origin path in dev too; apps-01's Caddy does the equivalent in production.
+      proxy: {
+        '/api/ocarc': {
+          target: 'https://www.ocarc.ca',
+          changeOrigin: true,
+          rewrite: () => '/frequencies.json',
+        },
+      },
     },
   }
 })
